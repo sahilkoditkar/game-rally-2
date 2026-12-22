@@ -183,6 +183,14 @@ export class Input {
     return out;
   }
 
+  /** Shake a player's gamepad, where the browser can. */
+  rumble(player, duel, strong, weak, ms) {
+    if (this.device !== 'pad') return;
+    const pads = this.pads();
+    const pad = duel && pads.length > 1 ? pads[player] : pads[0];
+    pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: clamp(strong, 0, 1), weakMagnitude: clamp(weak, 0, 1) })?.catch?.(() => {});
+  }
+
   /** True once per press of a gamepad button. */
   padHit(pad, slot, i) {
     const was = this.padWas[slot];

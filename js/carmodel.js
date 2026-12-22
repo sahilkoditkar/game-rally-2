@@ -578,19 +578,27 @@ export class CarModel {
     if (dh > Math.PI) dh -= Math.PI * 2;
     if (dh < -Math.PI) dh += Math.PI * 2;
     const y = mix('y');
+    const pitch = mix('pitch');
+    const roll = mix('roll');
     this.root.position.set(mix('x'), y, mix('z'));
-    this.root.rotation.set(-mix('pitch'), p.h + dh * alpha, -mix('roll'));
-    // The body sinks on its springs while the wheels stay on the ground.
-    const gap = y - car.ground.y;
-    const sag = car.air ? 0.05 : clamp(gap, -0.16, 0.05);
-    this.chassis.position.y = sag * 0.35 + 0.045;
-    this.chassis.rotation.set(-mix('bodyPitch'), 0, -mix('bodyRoll'));
-    const reach = car.air ? -0.09 : Math.max(0, -sag * 0.55);
-    for (const w of this.wheels) {
-      w.position.y = WHEEL_R + reach;
-      w.rotation.y = w.front ? -mix('steer') * 0.5 : 0;
-      w.children[0].rotation.x = w.front || !car.hand ? mix('wheelSpin') : car.wheelSpin;
-    }
+    this.root.rotation.set(-pitch, p.h + dh * alpha, -roll);
+    // The springs move the body for real; this only leans it a touch further
+    // against the road, so it still reads from the chase camera.
+    const { ground } = car;
+    const sh = Math.sin(car.h);
+    const ch = Math.cos(car.h);
+    const calm = car.air ? 0 : 1;
+    this.dive = lerp(this.dive ?? 0, clamp(pitch - Math.atan(ground.sx * sh + ground.sz * ch), -0.09, 0.09) * calm, 0.3);
+    this.lean = lerp(this.lean ?? 0, clamp(roll - Math.atan(-ground.sx * ch + ground.sz * sh), -0.1, 0.1) * calm, 0.3);
+    this.chassis.position.y = 0.045;
+    this.chassis.rotation.set(-this.dive * 0.7, 0, -this.lean * 0.6);
+    const gap = y - ground.y;
+    this.wheels.forEach((w, i) => {
+      // Every wheel follows the ground under it and hangs down in the air.
+      w.position.y = WHEEL_R + lerp(p.wheelY[i], car.wheelY[i], alpha);
+      w.rotation.y = w.front ? -mix('lock') : 0;
+      w.children[0].rotation.x = w.front ? mix('wheelSpin') : mix('rearSpin');
+    });
     if (this.ghost) return;
     const on = car.braking > 0.05 || car.hand;
     this.mats.tail.color.set(on ? '#ff4530' : '#7c1210');

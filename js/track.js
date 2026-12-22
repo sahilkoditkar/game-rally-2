@@ -17,7 +17,7 @@ const VIEW = 230; // how far from the road terrain is built at all
 
 export const REGIONS = {
   forest: {
-    name: 'Forest', surface: 'Gravel', accent: '#23763f', grip: 1, hw: 4.0, drag: 1, valley: 16,
+    name: 'Forest', surface: 'Gravel', accent: '#23763f', grip: 1, slide: 1, hw: 4.0, drag: 1, valley: 16,
     base: {
       skyTop: '#3f86c9', skyLow: '#cfe3e6', sun: '#fff1d0', sunAz: 0.9, sunEl: 0.75, light: 2.7, ambient: 1.35,
       groundA: '#5d8a3a', groundB: '#7a9c45', rock: '#7d7a70', verge: '#8c8455', road: '#a58a63', rut: '#80684a',
@@ -26,7 +26,7 @@ export const REGIONS = {
     },
   },
   desert: {
-    name: 'Desert', surface: 'Sand', accent: '#b4530f', grip: 0.94, hw: 4.7, drag: 1.15, valley: 7,
+    name: 'Desert', surface: 'Sand', accent: '#b4530f', grip: 0.94, slide: 1.12, hw: 4.7, drag: 1.15, valley: 7,
     base: {
       skyTop: '#2f7fc4', skyLow: '#f3dcb4', sun: '#ffe7b8', sunAz: -0.8, sunEl: 0.85, light: 3.0, ambient: 1.35,
       groundA: '#d79a56', groundB: '#c67c40', rock: '#a9522e', verge: '#d9a666', road: '#e3bc80', rut: '#bf9259',
@@ -35,7 +35,7 @@ export const REGIONS = {
     },
   },
   snow: {
-    name: 'Snow', surface: 'Packed snow', accent: '#1f6ba8', grip: 0.8, hw: 4.3, drag: 1.1, valley: 30,
+    name: 'Snow', surface: 'Packed snow', accent: '#1f6ba8', grip: 0.8, slide: 1.35, hw: 4.3, drag: 1.1, valley: 30,
     base: {
       skyTop: '#5f97cc', skyLow: '#e6eef4', sun: '#fff4e0', sunAz: 1.4, sunEl: 0.5, light: 2.2, ambient: 1.5,
       groundA: '#e9f0f6', groundB: '#d3e0ec', rock: '#77808c', verge: '#dbe5ee', road: '#b9c8d8', rut: '#93a6bb',
@@ -44,7 +44,7 @@ export const REGIONS = {
     },
   },
   coast: {
-    name: 'Coast', surface: 'Tarmac', accent: '#0b757a', grip: 1.16, hw: 4.2, drag: 0.85, valley: 20,
+    name: 'Coast', surface: 'Tarmac', accent: '#0b757a', grip: 1.16, slide: 0.65, hw: 4.2, drag: 0.85, valley: 20,
     base: {
       skyTop: '#2f8ed6', skyLow: '#d6eef0', sun: '#fff3d6', sunAz: -1.2, sunEl: 0.9, light: 2.9, ambient: 1.35,
       groundA: '#86a34e', groundB: '#b3ad62', rock: '#c0a583', verge: '#cdb988', road: '#6d7076', rut: '#5b5e65',
@@ -53,7 +53,7 @@ export const REGIONS = {
     },
   },
   peaks: {
-    name: 'Peaks', surface: 'Cinder', accent: '#bd2f28', grip: 0.98, hw: 4.5, drag: 1.05, valley: 14,
+    name: 'Peaks', surface: 'Cinder', accent: '#bd2f28', grip: 0.98, slide: 1.05, hw: 4.5, drag: 1.05, valley: 14,
     base: {
       skyTop: '#4a5f86', skyLow: '#e9c3a6', sun: '#ffd9ac', sunAz: 0.5, sunEl: 0.5, light: 2.9, ambient: 1.6,
       groundA: '#55494a', groundB: '#6d5750', rock: '#3f3a40', verge: '#735c50', road: '#94796a', rut: '#6f594f',
@@ -371,6 +371,7 @@ export class Track {
     this.hw = this.region.hw;
     this.surfaceGrip = this.region.grip;
     this.surfaceDrag = this.region.drag;
+    this.slide = this.region.slide; // how far the tail steps out before it grips
     this.sea = stage.region === 'coast';
 
     const { line, jumps } = stage.region === 'peaks' ? samplePeaks(stage) : samplePath(stage);
@@ -518,7 +519,7 @@ export class Track {
     this.baseY = this.y.slice(); // the road without its ramps, for the terrain
     const FLIGHT = { S: 8, M: 14, L: 22 };
     const RAMP = { S: 10, M: 14, L: 18 };
-    const TRIM = { S: 1.22, M: 1.02, L: 0.97 }; // makes up for the soft lip and the springs
+    const TRIM = { S: 1.33, M: 1.07, L: 0.97 }; // makes up for the soft lip and the springs
     this.jumps = [];
     // A quick forward pass gives the speed a standard car reaches by each lip.
     const v = new Float64Array(this.n);

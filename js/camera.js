@@ -38,15 +38,18 @@ export class ChaseCam {
     const p = root.position;
     const h = root.rotation.y;
     // Look partly where the car is going, not only where it points.
-    const target = h - (car.vf > 2 ? car.slip * 0.6 : 0);
+    const target = h - (car.vf > 2 ? car.slip * 0.72 : 0);
     if (this.fresh) {
       this.angle = target;
       this.lift = p.y;
       this.speed = car.speed;
+      this.surge = 0;
     }
-    this.angle += wrapAngle(target - this.angle) * damp(6.5, dt);
+    this.angle += wrapAngle(target - this.angle) * damp(6, dt);
     this.lift += (p.y - this.lift) * damp(car.air ? 5 : 13, dt);
     this.speed += (car.speed - this.speed) * damp(3, dt);
+    // Drops back when the car pulls away, closes up when it brakes.
+    this.surge += (clamp(car.air ? 0 : car.ax, -12, 9) - this.surge) * damp(4.5, dt);
     this.fresh = false;
     this.time += dt;
     const fast = clamp(this.speed / 42, 0, 1);
@@ -61,7 +64,7 @@ export class ChaseCam {
       this.eye.set(p.x + hs * v.forward, p.y + v.up + sy * 0.6, p.z + hc * v.forward);
       this.look.set(this.eye.x + hs * 10 + sx, this.eye.y - 0.7 + Math.sin(-root.rotation.x) * 10 + sy, this.eye.z + hc * 10);
     } else {
-      const back = v.back + fast * 0.9;
+      const back = v.back + fast * 0.9 + this.surge * 0.055;
       this.eye.set(p.x - s * back, this.lift + v.up, p.z - c * back);
       const floor = track.sample(this.eye.x, this.eye.z, tmp).y + 0.85;
       if (this.eye.y < floor) this.eye.y = floor;
@@ -69,7 +72,7 @@ export class ChaseCam {
     }
     this.camera.position.copy(this.eye);
     this.camera.lookAt(this.look);
-    if (!v.bonnet) this.camera.rotateZ(clamp(car.yaw * 0.014, -0.03, 0.03));
+    if (!v.bonnet) this.camera.rotateZ((this.tilt = lerp(this.tilt ?? 0, clamp(car.yaw * 0.022, -0.04, 0.04), damp(5, dt))));
     this.setFov(58 + fast * 17, aspect);
   }
 }

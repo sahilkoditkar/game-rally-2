@@ -7,7 +7,7 @@ const TIPS = [
   { id: 'notes', when: (g) => g.next && g.next.note.type === 'corner' && g.next.dist < 110, text: () => 'Pace notes up top: 1 is the tightest corner, 6 is barely a bend.' },
   { id: 'gate', when: (g) => g.gateDist < 70, text: () => 'Drive between the flags. A missed gate costs 5 seconds.' },
   { id: 'brake', when: (g) => g.next && g.next.note.grade <= 3 && g.next.dist < 60 && g.car.speed > 20, text: (k) => `${k.brake} to brake. Slow down before the corner, not in it.` },
-  { id: 'hand', when: (g) => g.next && g.next.note.grade <= 2 && g.next.dist < 30, text: (k) => `${k.hand} pulls the handbrake: steer in and tap it to swing the tail.` },
+  { id: 'hand', when: (g) => g.next && g.next.note.grade <= 2 && g.next.dist < 30, text: (k) => `${k.hand} pulls the handbrake: steer in, tap it, and keep the power on to hold the slide.` },
   { id: 'rough', when: (g) => g.car.ground.rough > 0.7 && g.car.speed > 6, text: () => 'Off the road the car drags and bounces. Get back on.' },
   { id: 'stuck', when: (g) => g.car.speed < 2 && g.rules.raw > 5, text: (k) => `Stuck? ${k.reset} puts you back on the road for 2 seconds.` },
 ];

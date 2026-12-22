@@ -93,9 +93,9 @@ export class WheelDust {
   }
   update(car, dt, amount = 1) {
     if (car.air || car.speed < 2) return;
-    const slide = Math.min(1, Math.abs(car.slip) * 2.2 + (car.hand ? 0.5 : 0));
+    const slide = Math.min(1, Math.abs(car.slip) * 2.2 + (car.hand ? 0.5 : 0) + car.spin * 0.6);
     const work = this.thin ? slide * 0.8 + car.ground.rough : 0.35 + slide * 1.2 + car.throttle * 0.15 + car.ground.rough * 0.5;
-    this.owed += dt * amount * Math.min(1, car.speed / 16) * work * 46;
+    this.owed += dt * amount * Math.min(1, car.speed / 16 + car.spin * 0.7) * work * 46;
     const sh = Math.sin(car.h);
     const ch = Math.cos(car.h);
     while (this.owed > 1) {
@@ -174,7 +174,7 @@ export class TyreMarks {
       this.last = null;
       return;
     }
-    const strength = Math.min(0.62, 0.1 + Math.abs(car.slip) * 1.3 + (car.hand ? 0.3 : 0) + car.braking * 0.2);
+    const strength = Math.min(0.62, 0.1 + Math.abs(car.slip) * 1.3 + (car.hand ? 0.3 : 0) + car.braking * 0.2 + car.spin * 0.25);
     const nx = (-mz / len) * 0.13;
     const nz = (mx / len) * 0.13;
     now.forEach((p, w) => {

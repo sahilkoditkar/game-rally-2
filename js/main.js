@@ -33,6 +33,10 @@ const buzz = (ms) => {
   if (settings().buzz && input.device === 'touch') navigator.vibrate?.(ms);
 };
 
+const rumble = (d, strong, weak, ms) => {
+  if (settings().buzz) input.rumble(d.player, game.drivers.length === 2, strong, weak, ms);
+};
+
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -664,11 +668,13 @@ function onCar(d, e) {
   else if (e.type === 'hit') {
     audio.hit(e.power, e.kind);
     buzz(20 + e.power * 90);
+    rumble(d, 0.3 + e.power, 0.4, 90 + e.power * 160);
     d.rules.hits++;
     if (e.power > 0.15) d.dust.burst(d.car, e.power);
   } else if (e.type === 'land' && e.power > 0.08) {
     audio.land(e.power);
     if (e.power > 0.25) buzz(18);
+    rumble(d, e.power, 0.2, 110);
     d.dust.burst(d.car, e.power * 0.7);
   }
 }
@@ -699,6 +705,15 @@ function frame(ms) {
   if (canvasSize.w !== innerWidth || canvasSize.h !== innerHeight) resize();
   if (!game.track || !game.drivers.length) return;
   const { drivers, screen } = game;
+
+  // Through a gamepad you feel the grass, and the tyres letting go.
+  if (!game.paused && screen === 'race' && (game.feel = (game.feel ?? 0) + dt) > 0.1) {
+    game.feel = 0;
+    for (const { car, rules, player } of drivers) {
+      const rub = car.air || rules.finished ? 0 : Math.min(1, car.speed / 15) * (car.ground.rough * 0.45 + Math.max(0, Math.abs(car.slip) - 0.15) * 0.5);
+      if (rub > 0.04) rumble({ player }, rub * 0.5, rub, 120);
+    }
+  }
 
   if (!game.paused) {
     if (input.racing) readInputs();

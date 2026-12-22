@@ -65,3 +65,13 @@ npm run stages
 The first checks that every stage can be driven cleanly, along with the rules,
 ghosts, notes and garage. The second prints each stage's length, par, corners
 and jump distances, which is the quickest way to see what a change did.
+
+```bash
+npm run handling
+```
+
+This one drives circles, slides and handbrake turns on a flat pad and prints
+turn-in time, cornering force, slide angles and recovery. Use it when tuning
+`js/car.js`: the car has four sprung wheels, weight that moves between the
+axles and tyres that grip best when they slip a little. The arcade helping
+hands on top of that are marked "Help" in the code.

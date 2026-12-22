@@ -163,7 +163,7 @@ class CarVoice {
     const thr = car.throttle;
     const speed = car.speed;
     const v = clamp01(speed / 42);
-    const slide = car.air ? 0 : clamp01(Math.abs(car.slip) * 2.4 - 0.12 + (car.hand && speed > 3 ? 0.55 : 0)) * clamp01(speed / 8);
+    const slide = car.air ? 0 : clamp01(Math.abs(car.slip) * 2.4 - 0.12 + (car.hand && speed > 3 ? 0.55 : 0)) * clamp01(speed / 8) + car.spin * 0.35;
     const onRoad = car.air ? 0 : 1 - car.ground.rough;
     const rough = car.air ? 0 : car.ground.rough;
 
