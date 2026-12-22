@@ -5,7 +5,7 @@ import { STEP } from '../js/car.js';
 import { RunRules } from '../js/rules.js';
 import { GhostRecorder, Ghost } from '../js/ghost.js';
 import { simulate, medalTimes, medalFor, recordRun, medalPoints, save, wipe, MAX_POINTS } from '../js/progress.js';
-import { payFor, bank, UPGRADES, upgradeOffer, buyUpgrade, PARTS, partOffer, takePart } from '../js/economy.js';
+import { payFor, bank, UPGRADES, upgradeOffer, upgradeStats, buyUpgrade, PARTS, partOffer, takePart } from '../js/economy.js';
 
 const track = new Track(STAGES[0]);
 
@@ -105,5 +105,16 @@ test('the garage takes the money, and says no without it', () => {
   const locked = Object.keys(PARTS).flatMap((slot) => PARTS[slot].items.map((i) => [slot, i.id])).find(([slot, i]) => partOffer(slot, i).locked);
   assert.ok(locked);
   assert.equal(takePart(...locked), false);
+  wipe();
+});
+
+test('looking at an upgrade says what it changes and costs nothing', () => {
+  wipe();
+  bank([['test', 5000]]);
+  for (const id of Object.keys(UPGRADES)) {
+    for (const s of upgradeStats(id)) assert.ok(s.now === 0 && s.next !== 0 && Math.abs(s.next) < Math.abs(s.best), `${id} ${s.name}`);
+  }
+  assert.equal(save.credits, 5000);
+  assert.ok(Object.values(save.levels).every((l) => l === 0));
   wipe();
 });

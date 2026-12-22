@@ -10,7 +10,7 @@ import { Puffs, WheelDust, TyreMarks, AirBits } from './effects.js';
 import { RunRules, MISS_PENALTY, RESET_PENALTY } from './rules.js';
 import { NoteReader } from './notes.js';
 import { save, persist, wipe, parTime, recordRun, recordRally } from './progress.js';
-import { payFor, payForRally, bank, buyUpgrade, takePart, lookFor, RIVAL_LOOK } from './economy.js';
+import { payFor, payForRally, bank, buyUpgrade, takePart, owns, itemFor, lookFor, RIVAL_LOOK, UPGRADES } from './economy.js';
 import { GhostRecorder, saveGhost, loadGhost, wipeGhosts } from './ghost.js';
 import { autoAccelerate } from './assist.js';
 import { Tutorial } from './tutorial.js';
@@ -213,6 +213,8 @@ function addDriver(player, { rival = false, levels = save.levels, lat = 0, idx }
 // ------------------------------------------------------------------ screens
 
 function setScreen(name) {
+  // Leaving the garage takes off anything that was only being tried on.
+  if (game.screen === 'garage' && name !== 'garage') wear(null);
   game.screen = name;
   document.body.dataset.screen = name;
   input.racing = name === 'race' || name === 'countdown';
@@ -270,7 +272,24 @@ function startShow() {
 
 function openGarage() {
   setScreen('garage');
-  show(ui.garageScreen(game.tab));
+  lookAt(null);
+}
+/** Show an upgrade or part before it is bought; null goes back to the real car. */
+function lookAt(id) {
+  wear(id);
+  redrawKeepingPlace(ui.garageScreen(game.tab, id));
+  // The card may have opened on top of what was pressed.
+  if (id) $('.item[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });
+}
+function wear(id) {
+  const { tab } = game;
+  const fitted = id && tab !== 'tune' ? { ...save.fitted, [tab]: id } : save.fitted;
+  const worn = JSON.stringify(fitted);
+  game.preview = id;
+  showCam.focus = id ? (tab === 'tune' ? id : tab) : null;
+  if (worn === (game.worn ?? JSON.stringify(save.fitted))) return;
+  game.worn = worn;
+  game.drivers[0]?.model.setLook(lookFor(fitted));
 }
 
 function begin() {
@@ -413,19 +432,24 @@ const actions = {
   },
   tab(v) {
     game.tab = v;
-    redrawKeepingPlace(ui.garageScreen(v));
+    lookAt(null);
   },
-  upgrade(v) {
-    if (!buyUpgrade(v)) return audio.click('no');
+  // Trying something on costs nothing. Only confirm spends credits.
+  look(v) {
+    const worn = game.tab !== 'tune' && save.fitted[game.tab] === v;
+    lookAt(worn ? null : v);
+  },
+  unlook: () => lookAt(null),
+  confirm() {
+    const { tab, preview } = game;
+    if (!preview) return;
+    const owned = tab !== 'tune' && owns(tab, preview);
+    if (!(tab === 'tune' ? buyUpgrade(preview) : takePart(tab, preview))) return audio.click('no');
     audio.click('buy');
     game.drivers[0]?.car.setLevels(save.levels);
-    redrawKeepingPlace(ui.garageScreen(game.tab));
-  },
-  part(v) {
-    if (!takePart(game.tab, v)) return audio.click('no');
-    audio.click('buy');
-    game.drivers[0]?.model.setLook(lookFor());
-    redrawKeepingPlace(ui.garageScreen(game.tab));
+    const name = tab === 'tune' ? `${UPGRADES[preview].name} level ${save.levels[preview]}` : itemFor(tab, preview).name;
+    lookAt(null);
+    toast(owned ? `${name} fitted` : `${name} bought and fitted`);
   },
   toggle(v) {
     settings()[v] = !(v === 'auto' ? autoOn() : settings()[v]);
@@ -490,7 +514,7 @@ document.addEventListener('click', (e) => {
   const el = e.target.closest?.('[data-act]');
   if (!el || el.disabled) return;
   audio.unlock();
-  if (!['upgrade', 'part'].includes(el.dataset.act)) audio.click(['start', 'restart', 'rallynext', 'next'].includes(el.dataset.act) ? 'ok' : 'move');
+  if (el.dataset.act !== 'confirm') audio.click(['start', 'restart', 'rallynext', 'next'].includes(el.dataset.act) ? 'ok' : 'move');
   actions[el.dataset.act]?.(el.dataset.v);
 });
 document.addEventListener('input', (e) => {
@@ -522,13 +546,19 @@ input.onKey = (e) => {
     if (e.code === 'Escape' || (e.code === 'KeyP' && game.mode !== 'duel')) setPause(!game.paused);
     if (e.code === 'KeyC' && !game.paused) cycleCamera();
     if (e.code === 'Escape' || !game.paused) return;
-  } else if (e.code === 'Escape' && ['garage', 'settings', 'finish'].includes(game.screen)) return openMenu();
+  } else if (e.code === 'Escape' && ['garage', 'settings', 'finish'].includes(game.screen)) return goBack();
   const dir = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.code];
   if (dir && !/^(INPUT|SELECT)$/.test(document.activeElement?.tagName)) {
     e.preventDefault();
     moveFocus(dir);
   }
 };
+
+/** Back out of a preview first, then out of the screen. */
+function goBack() {
+  if (game.screen === 'garage' && game.preview) lookAt(null);
+  else openMenu();
+}
 
 function cycleCamera() {
   const view = (game.drivers[0].cam.view + 1) % 3;
@@ -580,7 +610,7 @@ function padMenu() {
     else if (p === 'start' && game.paused) setPause(false);
     else if (p === 'back') {
       if (game.paused) setPause(false);
-      else if (game.screen !== 'menu') openMenu();
+      else if (game.screen !== 'menu') goBack();
     }
   }
 }
@@ -800,6 +830,7 @@ function draw(dt, drivers) {
     const film = {
       garage,
       left: portrait ? 0 : (side?.width ?? 0) / w,
+      card: garage && !lowered && !!game.preview,
       bottom: lowered ? 0.6 : (document.querySelector('#brief')?.getBoundingClientRect().height ?? 0) / h,
     };
     showCam.film(drivers[0].model.root, track, dt, w, h, film);

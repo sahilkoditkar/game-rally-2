@@ -50,6 +50,20 @@ export function upgradeOffer(part) {
   return { level, max, cost, points, locked: medalPoints() < points, short: save.credits < cost };
 }
 
+const STATS = {
+  engine: [['accel', 'Acceleration'], ['power', 'Power at speed']],
+  tyres: [['grip', 'Grip'], ['rough', 'Drag off the road']],
+  brakes: [['brake', 'Braking'], ['hand', 'Handbrake']],
+  suspension: [['jolt', 'Jolt on landing'], ['bumps', 'Bumps felt'], ['damping', 'Body control']],
+};
+/** What the next level changes, each as a share of the standard car. */
+export function upgradeStats(part) {
+  const levels = TUNE[part];
+  const { level, done } = upgradeOffer(part);
+  const at = (k, i) => levels[i][k] - 1;
+  return STATS[part].map(([k, name]) => ({ name, now: at(k, level), next: at(k, done ? level : level + 1), best: at(k, levels.length - 1) }));
+}
+
 export function buyUpgrade(part) {
   const o = upgradeOffer(part);
   if (o.done || o.locked || o.short) return false;

@@ -4,7 +4,7 @@
 
 import { REGIONS, REGION_IDS, regionStages, SPACING } from './track.js';
 import { save, bestFor, medalTimes, medalPoints, regionMedals, MEDALS, MAX_POINTS } from './progress.js';
-import { UPGRADES, PARTS, upgradeOffer, partOffer } from './economy.js';
+import { UPGRADES, PARTS, itemFor, upgradeStats, upgradeOffer, partOffer } from './economy.js';
 import { formatTime, formatGap } from './util.js';
 import { LEVELS } from './quality.js';
 
@@ -77,16 +77,17 @@ function routeMap(track) {
     <circle cx="${sx}" cy="${sy}" r="6" fill="var(--field)" stroke="#fff" stroke-width="2"/><rect x="${ex - 6}" y="${ey - 6}" width="12" height="12" fill="#17191c" stroke="#fff" stroke-width="2"/></svg>`;
 }
 
-export function garageScreen(tab) {
+/** pick: the upgrade or part being looked at, or null. Nothing is bought here. */
+export function garageScreen(tab, pick = null) {
   const tabs = [['tune', 'Upgrades'], ...Object.entries(PARTS).map(([id, p]) => [id, p.name])];
+  const cost = (o) => `${credits(o.cost)}${o.locked ? `<small>needs ${o.points} points</small>` : ''}`;
   let items;
   if (tab === 'tune') {
     items = Object.entries(UPGRADES)
       .map(([id, u]) => {
         const o = upgradeOffer(id);
-        const pips = `<span class="pips">${Array.from({ length: o.max }, (_, i) => `<i class="${i < o.level ? 'on' : ''}"></i>`).join('')}</span>`;
-        const price = o.done ? 'Full' : `${credits(o.cost)}${o.locked ? `<small>needs ${o.points} points</small>` : ''}`;
-        return `<button class="item" data-act="upgrade" data-v="${id}" ${o.done || o.locked || o.short ? 'disabled' : ''}><span><b>${u.name}</b><br><small>${u.about}</small>${pips}</span><span class="price">${price}</span></button>`;
+        const pips = `<span class="pips">${Array.from({ length: o.max }, (_, i) => `<i class="${i < o.level ? 'on' : pick === id && i === o.level ? 'next' : ''}"></i>`).join('')}</span>`;
+        return `<button class="item ${o.locked || o.short ? 'far' : ''}" data-act="look" data-v="${id}" aria-pressed="${pick === id}" ${o.done ? 'disabled' : ''}><span><b>${u.name}</b><br><small>${u.about}</small>${pips}</span><span class="price">${o.done ? 'Full' : cost(o)}</span></button>`;
       })
       .join('');
   } else {
@@ -94,14 +95,38 @@ export function garageScreen(tab) {
       .map((it) => {
         const o = partOffer(tab, it.id);
         const sw = tab === 'paint' ? `<span class="swatch" style="background:linear-gradient(90deg,${it.look.body} 68%,${it.look.accent} 68% 84%,${it.look.trim} 84%)"></span>` : tab === 'wheels' ? `<span class="swatch" style="background:${it.look}"></span>` : '';
-        const price = o.fitted ? 'Fitted' : o.owned ? 'Fit' : `${credits(o.cost)}${o.locked ? `<small>needs ${o.points} points</small>` : ''}`;
-        return `<button class="item" data-act="part" data-v="${it.id}" aria-pressed="${o.fitted}" ${!o.owned && (o.locked || o.short) ? 'disabled' : ''}><span>${sw}<b>${it.name}</b></span><span class="price">${price}</span></button>`;
+        const price = o.fitted ? 'Fitted' : o.owned ? 'Owned' : cost(o);
+        return `<button class="item ${!o.owned && (o.locked || o.short) ? 'far' : ''}" data-act="look" data-v="${it.id}" aria-pressed="${pick ? pick === it.id : o.fitted}"><span>${sw}<b>${it.name}</b></span><span class="price">${price}</span></button>`;
       })
       .join('');
   }
-  return `<div class="garage"><section class="side"><button class="ghostbtn back" data-act="menu">Back</button><h2>Garage</h2>
+  return `<div class="garage ${pick ? 'picked' : ''}"><section class="side"><button class="ghostbtn back" data-act="menu">Back</button><h2>Garage</h2>
     <div class="purse"><span><b>${credits(save.credits)}</b></span><span><b>${medalPoints()}</b> medal points</span></div>
-    <div class="tabs">${tabs.map(([id, n]) => press('tab', id, id === tab, n)).join('')}</div><div class="items">${items}</div></section></div>`;
+    <div class="tabs">${tabs.map(([id, n]) => press('tab', id, id === tab, n)).join('')}</div><div class="items">${items}</div></section>
+    ${pick ? `<section class="card brief offer" id="brief">${offer(tab, pick)}</section>` : ''}</div>`;
+}
+
+/** The card that says what you are looking at and asks before spending. */
+function offer(tab, id) {
+  const tune = tab === 'tune';
+  const o = tune ? upgradeOffer(id) : partOffer(tab, id);
+  const name = tune ? UPGRADES[id].name : itemFor(tab, id).name;
+  const about = tune ? `Level ${o.level} to ${o.level + 1}` : `${PARTS[tab].name} preview`;
+  const pct = (v) => `${v > 0 ? '+' : v < 0 ? '\u2212' : ''}${Math.abs(Math.round(v * 100))}%`;
+  const stats = !tune ? '' : `<div class="gains">${upgradeStats(id)
+    .map((s) => `<span>${s.name}</span><i><u style="width:${(s.next / s.best) * 100}%"></u><s style="width:${(s.now / s.best) * 100}%"></s></i><b>${s.now ? `${pct(s.now)} to ` : ''}${pct(s.next)}</b>`)
+    .join('')}</div>`;
+  let main;
+  let after = '';
+  if (o.owned) main = `<button class="go" data-act="confirm" data-main>Fit</button>`;
+  else if (o.locked) main = `<button class="go" disabled>Needs ${o.points} medal points</button>`;
+  else if (o.short) main = `<button class="go" disabled>${credits(o.cost - save.credits)} short</button>`;
+  else {
+    main = `<button class="go" data-act="confirm" data-main>Buy for ${credits(o.cost)}</button>`;
+    after = `Leaves you ${credits(save.credits - o.cost)}`;
+  }
+  return `<header><h2>${name}</h2><span>${after || (o.owned ? 'You own this' : credits(o.cost))}<br>${about}</span></header>${stats}
+    <div class="row"><button class="go plain" data-act="unlook">Cancel</button>${main}</div>`;
 }
 
 export function settingsScreen(armed, auto) {
