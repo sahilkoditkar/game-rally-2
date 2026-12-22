@@ -1,0 +1,12 @@
+{
+  "name": "rook-rally",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A 3D rally time-trial for the browser. Plain JavaScript and three.js; every model, texture and sound is made in code.",
+  "scripts": {
+    "start": "node tools/serve.js",
+    "test": "node --test test/*.test.js",
+    "stages": "node tools/stage-report.js"
+  }
+}

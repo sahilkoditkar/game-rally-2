@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rook Rally</title>
+<meta name="claude:search" content="Rook Rally is a 3D low-poly rally time-trial driving game. Drive the Rook down 15 stages across forest, desert, snow, coast and volcanic peaks, plus a new daily stage, against pace notes, gates, medals and your own ghost. Has rallies, a two-player split-screen duel and a garage with upgrades and paint. A racing game, also called a car game or time attack.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#23763f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="css/style.css">
+<link rel="modulepreload" href="vendor/three.module.min.js">
+<link rel="modulepreload" href="vendor/three.core.min.js">
+</head>
+<body data-screen="boot">
+<canvas id="view" aria-label="Rally stage"></canvas>
+
+<div id="huds"></div>
+
+<button id="pausebtn" data-act="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+
+<main id="ui"><div class="boot"><h1>Rook Rally</h1><p id="bootline">Building the road…</p></div></main>
+<div id="toast" role="status"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
