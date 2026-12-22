@@ -27,6 +27,7 @@ const ROLL_INERTIA = 0.42;
 const PEAK_FRONT = 0.17; // rad of slip at full grip
 const PEAK_REAR = 0.37;
 const REAR_BITE = 1.09; // spare grip at the back: keeps the car steady on the throttle
+const CALM = 5.5; // how firmly the nose settles onto the line of a corner
 const MAX_LOCK = 0.62; // rad at the front wheels
 
 // Upgrade levels. Level 0 is all ones, so an untouched car drives exactly as
@@ -211,16 +212,17 @@ export class Car {
     const holdR = surface * 0.5 * rear ** 0.7;
 
     // ---- drifting only ever starts from the driver: handbrake, or a lift mid-turn
-    if (this.lastThrottle > 0.5 && throttle < 0.12 && !this.air) this.liftWindow = 0.35;
+    if (this.lastThrottle > 0.5 && throttle < 0.12 && brake < 0.1 && !this.air) this.liftWindow = 0.35;
     else this.liftWindow = Math.max(0, this.liftWindow - dt);
     this.lastThrottle = throttle;
     const slide = Math.abs(this.slip);
     if (hand && speed > 4) this.drift = Math.min(1, this.drift + dt * 9);
-    else if (this.liftWindow > 0 && throttle < 0.12 && Math.abs(this.steer) > 0.5 && speed > 10) this.drift = Math.min(0.5, this.drift + dt * 2);
+    else if (this.liftWindow > 0 && throttle < 0.12 && brake < 0.1 && Math.abs(this.steer) > 0.6 && speed > 10) this.drift = Math.min(0.4, this.drift + dt * 2);
     else {
-      // Keep the power and the steering on and the slide goes on; ease off either and it ends.
-      const held = throttle > 0.4 && slide > 0.12 && this.steer * this.slip < 0 ? Math.abs(this.steer) : 0;
-      this.drift = Math.max(0, this.drift - dt * lerp(2.2, 0.12, clamp01(held * 1.4)));
+      // A sideways car stays loose until somebody brings it straight. Power
+      // keeps the tail light; coming off it lets the tyres find their grip.
+      const sideways = clamp01((slide - 0.12) / 0.14);
+      this.drift = Math.max(0, this.drift - dt * lerp(2.4, throttle > 0.3 ? 0.05 : 0.5, sideways));
     }
     const drift = this.drift;
 
@@ -233,15 +235,19 @@ export class Car {
     } else if (vf > 0.3) drive = -1.3 * clamp01(vf / 6); // engine braking
     let stop = 0;
     if (brake > 0) {
-      if (vf > 0.6) stop = BASE.brake * tune.brake * brake;
+      if (vf > 0.6) stop = BASE.brake * tune.brake * brake * (1 - 0.3 * Math.abs(this.steer));
       else if (vf > -7) drive -= 5 * brake;
     }
     this.braking = brake > 0 && vf > 0.6 ? brake : 0;
     if (hand && drive > 0) drive *= 0.25; // the clutch is in
     // A brake can only pull as hard as the tyres hold; it never locks them.
+    // Help: turning comes first. With the wheel turned the brakes ease off, most
+    // of all at the back, so there is grip left to follow the corner.
+    const turning = Math.abs(this.steer);
     const bias = 0.62 - 0.06 * drift;
-    const stopF = Math.min(stop * bias, holdF * 0.94 * tune.brake ** 0.4);
-    const stopR = Math.min(stop * (1 - bias), holdR * 0.88 * tune.brake ** 0.4);
+    const stopF = Math.min(stop * bias, holdF * lerp(0.94, 0.62, turning) * tune.brake ** 0.4);
+    const stopR = Math.min(stop * (1 - bias), holdR * lerp(0.88, 0.4, turning) * tune.brake ** 0.4);
+    const trail = this.braking * turning; // braking into a corner
     const pushF = clamp(drive * 0.45, -holdF, holdF);
     const pushR = clamp(drive * 0.55, -holdR, holdR);
     const asked = (Math.abs(drive) / (surface * 0.92)) * (1 + 0.5 * rough);
@@ -255,19 +261,29 @@ export class Car {
     const slipF = Math.atan2(vr - this.yaw * AXLE, vLong);
     const slipR = Math.atan2(vr + this.yaw * AXLE, vLong);
 
-    // Help: the front wheels point themselves along the direction of travel,
-    // and the driver steers from there. So full lock is always full grip and
-    // never a plough, and letting go in a slide is opposite lock.
-    let ask = this.steer * (0.62 + 0.38 * Math.abs(this.steer));
-    const reach = lerp(0.42, 0.85, drift); // how sideways the driver may ask to be
+    // Help: with the car in line, full lock is always full grip and never a
+    // plough: the wheels turn as far as the tyres can use and no further.
+    let ask = this.steer * (0.62 + 0.38 * turning);
+    const reach = 0.62 * Math.max(1, track.slide ?? 1);
     if (ask * slip < 0) ask *= 1 - clamp01((slide - reach * 0.5) / (reach * 0.5)) * 0.96;
-    const aim = back ? this.steer * MAX_LOCK : slipF + ask * PEAK_FRONT * 1.02;
+    let aim = slipF + ask * PEAK_FRONT * 1.02;
+    // But they only ever turn the way the driver steers. In a slide they do
+    // exactly what the driver does, so catching it is the driver's job.
+    // Short of that, in a plain corner, the car still straightens itself.
+    const loose = clamp01((slide - 0.13) / 0.13) * clamp01(drift * 2.5);
+    if (this.steer * aim < 0) aim *= 1 - Math.min(1, turning * 8);
+    const catching = this.steer * slip > 0;
+    aim = lerp(aim, this.steer * (catching ? MAX_LOCK : 0.3), loose);
+    if (back) aim = this.steer * MAX_LOCK;
     this.lock += (clamp(aim, -MAX_LOCK, MAX_LOCK) - this.lock) * Math.min(1, 38 * dt);
     const alphaF = back ? slipF + this.lock : slipF - this.lock;
 
-    const sideF = -tyre(alphaF / PEAK_FRONT) * holdF * spare(pushF - stopF, holdF);
+    // Braking into a corner bites harder: the reward for slowing down on the way in.
+    const bite = 1 + 0.16 * trail;
+    const sideF = -tyre(alphaF / PEAK_FRONT) * holdF * bite * spare(pushF - stopF, holdF);
     // The tail has a little grip in hand, and gives it up in a drift.
-    const holdTail = holdR * REAR_BITE * (1 - 0.5 * drift);
+    // Under brakes the weight leaves it, so it is not let go as light as it might be.
+    const holdTail = lerp(holdR, Math.max(holdR, holdF * 0.95), trail) * REAR_BITE * bite * (1 - 0.5 * drift);
     // Help: the tail only goes soft while the driver is turning. Hands off the
     // wheel, it stiffens and the car runs straight.
     const peakRear = lerp(0.2, PEAK_REAR * (track.slide ?? 1), clamp01(Math.abs(this.steer) * 1.5 + drift));
@@ -287,18 +303,30 @@ export class Car {
       // Letting go of the wheel straightens the car: damp what is left of the turn.
       const free = 1 - Math.min(1, Math.abs(this.steer) * 2.5);
       this.yaw *= 1 - Math.min(1, (0.8 + (1 - drift) * (0.9 + 16 * free) + 1.4 * free) * roll * dt);
-      // Help: in a slide the steering asks for an angle and the throttle keeps
-      // it there. Straighten up, or come off the power, and the slide ends.
-      if (drift > 0 && vf > 4 && !hand) {
-        const angle = -this.steer * (0.22 + 0.42 * throttle);
-        const path = -this.ay / Math.max(6, speed); // the turn the car is really making
-        this.yaw += (drift * roll * ((angle - slip) * 15 - (this.yaw - path) * 3.4)) * dt;
+      // The turn the car is really making. The helps below bring the nose back
+      // to this, never to dead ahead, so they cannot take a corner away.
+      const path = -this.ay / Math.max(6, speed);
+      // Help: settle into the corner in one move, not a swing in and back out.
+      this.yaw -= (this.yaw - path) * Math.min(1, CALM * turning * (1 - drift) * roll * dt);
+      // A slide is balanced by the driver, by hand. Steering in opens the angle,
+      // opposite lock closes it, power pushes the tail out and lifting off
+      // brings it back. Left alone on the power it keeps on going round.
+      const sliding = hand || vf < 4 ? 0 : loose * roll;
+      if (sliding > 0) {
+        const dir = -Math.sign(slip); // the way the nose is pointing into it
+        const into = this.steer * dir;
+        const open = (into > 0 ? into * 0.75 : into * 2.2) + (throttle > 0.3 ? 0.32 * throttle : -0.55) - 0.5 * trail;
+        const turn = path - dir * open;
+        this.yaw = lerp(this.yaw, turn, Math.min(1, sliding * 11 * dt));
       }
+      // Help: braking into a corner tucks the nose in and holds it there.
+      const tuck = trail * (1 - sliding);
+      if (tuck > 0 && vf > 4 && !hand) this.yaw += tuck * roll * ((-this.steer * 0.2 - slip) * 15 - (this.yaw - path) * 3.4) * dt;
       // Help: past a useful angle, push back hard so a slide is not a spin.
-      const over = slide - lerp(0.36, 0.9, drift);
+      const over = slide - lerp(0.36 * Math.max(1, track.slide ?? 1), 0.95, clamp01(drift * 1.5));
       if (over > 0) {
-        this.yaw -= Math.sign(slip) * over * 34 * roll * dt;
-        if (this.yaw * slip < 0) this.yaw *= 1 - Math.min(1, 14 * over * dt);
+        this.yaw -= Math.sign(slip) * over * (hand ? 60 : 34) * roll * dt;
+        if ((this.yaw - path) * slip < 0) this.yaw -= (this.yaw - path) * Math.min(1, 14 * over * dt);
       }
       if (speed < 1) this.yaw *= 1 - Math.min(1, 8 * dt);
     } else this.yaw *= 1 - 0.35 * dt;
