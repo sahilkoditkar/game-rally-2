@@ -107,10 +107,15 @@ button:disabled { cursor: not-allowed; }
 .item .price { font-weight: 800; font-size: 20px; text-align: right; }
 .item .price small { display: block; font-weight: 500; }
 .item:hover:not(:disabled) { background: #f1f3ee; }
-.item:disabled { background: #ffffffc4; }
+.item:disabled { background: #ffffffc4; } .item.far { background: #ffffffd9; } .item.far .price { color: var(--soft); }
 .item[aria-pressed=true] { box-shadow: 0 0 0 4px var(--yellow); }
 .pips { display: flex; gap: 4px; margin-top: 5px; }
 .pips i { width: 30px; height: 7px; border-radius: 2px; background: #a9aea6; } .pips i.on { background: var(--field); }
+.pips i.next { background: var(--yellow); box-shadow: inset 0 0 0 1px #0003; }
+.go:disabled { background: #e3e5e0; color: var(--soft); font-size: 21px; }
+.offer .row .plain { flex: 0 1 34%; } .offer .go { min-height: 54px; }
+.gains { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 7px 14px; font-size: 18px; } .gains b { font-weight: 800; text-align: right; }
+.gains i { position: relative; height: 10px; border-radius: 3px; background: #dfe2dc; overflow: hidden; } .gains u, .gains s { position: absolute; inset: 0 auto 0 0; background: var(--yellow); } .gains s { background: var(--field); }
 .swatch { display: inline-block; width: 44px; height: 22px; border-radius: 4px; vertical-align: -5px; margin-right: 10px; box-shadow: inset 0 0 0 1px #0003; }
 .set { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 14px; min-height: 48px; font-size: 19px; font-weight: 600; }
 .set small { display: block; font-weight: 500; font-size: 16px; }
@@ -232,6 +237,9 @@ body.touch .duo .speed { display: none; } body.touch .duo .pedals button { width
   /* The rounded corners matter: without them Chrome decides this panel covers
      the whole picture and stops drawing the car above it. */
   .garage .side { top: 38%; height: auto; border-radius: 16px 16px 0 0; }
+  .garage .side h2 { position: absolute; left: 102px; top: 20px; font-size: 34px; }
+  .garage.picked .side { padding-bottom: 215px; } .garage .item { scroll-margin: 12px 0 215px; }
+  .offer { box-shadow: 0 -2px 22px #0006; }
   .brief { left: 10px; right: 10px; width: auto; } .regions button { font-size: 15px; } .targets { gap: 4px; }
 }
 @media (max-height: 460px) {
@@ -243,7 +251,7 @@ body.touch .duo .speed { display: none; } body.touch .duo .pedals button { width
   .over { padding: 10px; }
   .result:has(.col) { width: min(740px, 100%); grid-template-columns: 1fr 1fr; gap: 22px; } .result:has(.col) .targets { grid-template-columns: 1fr 1fr; }
   .side { padding: 10px 14px; gap: 9px; } .brand { gap: 8px; } .brand h1 { font-size: 26px; } .brand svg { width: 22px; height: 26px; }
-  .menu .purse { display: none; }
+  .menu .purse { display: none; } .offer .go { min-height: 46px; font-size: 22px; } .offer .go:disabled, .offer .go.plain { font-size: 18px; } .gains { font-size: 16px; gap: 3px 10px; }
   .modes button { padding: 7px 4px; min-height: 40px; } .regions button { min-height: 46px; padding: 4px 2px 5px; gap: 3px; font-size: 15px; } .dot { width: 9px; height: 9px; }
   .stages { gap: 5px; } .stage { min-height: 44px; padding: 4px 12px; } .stage b { font-size: 19px; } .stage .medal { width: 24px; height: 24px; font-size: 14px; }
   .foot { gap: 6px; } .foot button { min-height: 42px; padding: 6px 6px; font-size: 16px; } .side h2 { font-size: 28px; }
