@@ -593,10 +593,12 @@ export class CarModel {
     this.chassis.position.y = 0.045;
     this.chassis.rotation.set(-this.dive * 0.7, 0, -this.lean * 0.6);
     const gap = y - ground.y;
+    // Hands off the wheel, it stays near the middle while the car straightens.
+    const turn = Math.abs(car.steer) > 0.05 ? mix('lock') : clamp(mix('lock'), -0.05, 0.05);
     this.wheels.forEach((w, i) => {
       // Every wheel follows the ground under it and hangs down in the air.
       w.position.y = WHEEL_R + lerp(p.wheelY[i], car.wheelY[i], alpha);
-      w.rotation.y = w.front ? -mix('lock') : 0;
+      w.rotation.y = w.front ? -turn : 0;
       w.children[0].rotation.x = w.front ? mix('wheelSpin') : mix('rearSpin');
     });
     if (this.ghost) return;
