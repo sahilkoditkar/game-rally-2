@@ -10,13 +10,13 @@ import { payFor, bank, UPGRADES, upgradeOffer, upgradeStats, buyUpgrade, PARTS, 
 const track = new Track(STAGES[0]);
 
 /** Slide a fake car along the road, `side` metres off the middle. */
-function slide(side) {
+function slide(side, turn = 0) {
   const rules = new RunRules(track);
   const events = [];
   for (let i = track.startIdx; !rules.finished && i < track.finishIdx + 8; i++) {
     const h = track.h[i];
     const lat = side(i);
-    const car = { x: track.x[i] - Math.cos(h) * lat, z: track.z[i] + Math.sin(h) * lat, y: 5, idx: i, ground: { lat, hw: 4 } };
+    const car = { x: track.x[i] - Math.cos(h) * lat, z: track.z[i] + Math.sin(h) * lat, h: h + turn, y: 5, idx: i, ground: { lat, hw: 4 } };
     events.push(...rules.step(car, STEP));
   }
   return { rules, events };
@@ -39,6 +39,32 @@ test('each missed gate adds five seconds and each reset two', () => {
   r.addReset();
   r.addReset();
   assert.equal(r.total, 4);
+});
+
+test('a gate counts if any part of the car goes between the posts', () => {
+  const g = track.gates[3];
+  const at = (off, turn) => slide((i) => (Math.abs(i - g.idx) < 8 ? off : 0), turn).rules.missed;
+  for (const side of [1, -1]) {
+    assert.equal(at(side * (g.half + 0.1)), 0, 'half the car');
+    assert.equal(at(side * (g.half + 0.75)), 0, 'just a wing');
+    assert.equal(at(side * (g.half + 1.2)), 1, 'all of it outside');
+    assert.equal(at(side * (g.half + 1.7), Math.PI / 2), 0, 'sideways, with its nose or tail inside');
+    assert.equal(at(side * (g.half + 2.4), Math.PI / 2), 1, 'sideways and outside');
+  }
+});
+
+test('resetting just past a gate does not claim it', () => {
+  const g = track.gates[0];
+  const rules = new RunRules(track);
+  const put = (i, lat) => {
+    const h = track.h[i];
+    return rules.step({ x: track.x[i] - Math.cos(h) * lat, z: track.z[i] + Math.sin(h) * lat, h, y: 5, idx: i, ground: { lat, hw: 4 } }, STEP);
+  };
+  for (let i = track.startIdx; i <= g.idx; i++) put(i, 12);
+  rules.addReset();
+  for (let i = g.idx; i < g.idx + 8; i++) put(i, 0);
+  assert.equal(rules.missed, 1);
+  assert.equal(rules.passed, 0);
 });
 
 test('the watchdog calls a car back when it strays too far', () => {
