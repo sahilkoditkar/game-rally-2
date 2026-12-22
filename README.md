@@ -29,7 +29,8 @@ on one clock. **Daily** is a new road each date, the same for everybody.
 **Duel** is two drivers on a split screen: W A S D and Space against the arrow
 keys and right Shift, or half a phone each.
 
-A missed gate costs 5 seconds and a reset costs 2.
+A gate counts if any part of the car passes between its posts. A missed gate
+costs 5 seconds and a reset costs 2.
 
 ## How it fits together
 

@@ -7,6 +7,8 @@ export const RESET_PENALTY = 2;
 
 const OFF_COURSE = 34; // metres from the road edge before the watchdog steps in
 const LOST_TIME = 0.8; // seconds it waits first
+const CAR_LONG = 2; // half the car's length and width, metres
+const CAR_WIDE = 0.88;
 const PASS_MARGIN = 5; // samples past a gate before it counts as missed
 
 export class RunRules {
@@ -21,6 +23,7 @@ export class RunRules {
     this.resets = 0;
     this.hits = 0;
     this.lost = 0;
+    this.dropped = -1; // a gate the car was put down beyond, so it cannot claim it
     this.finished = false;
     this.px = null;
     this.pz = null;
@@ -59,11 +62,13 @@ export class RunRules {
     this.ticks++;
     this.raw = this.ticks * dt;
 
-    if (this.px !== null) {
+    if (this.px === null) {
+      const gate = track.gates[this.nextGate];
+      this.dropped = gate && ahead(gate, car) >= 0 ? this.nextGate : -1;
+    } else {
       while (this.nextGate < track.gates.length) {
         const gate = track.gates[this.nextGate];
-        const cross = crossing(gate, this.px, this.pz, car.x, car.z);
-        if (cross && Math.abs(cross.lat) <= gate.half) {
+        if (this.nextGate !== this.dropped && between(gate, car)) {
           this.gateState[this.nextGate++] = 1;
           this.passed++;
           events.push({ type: 'gate', gate });
@@ -101,6 +106,33 @@ export class RunRules {
     }
     return events;
   }
+}
+
+/** How far a car's middle is past a gate's line, in metres. */
+const ahead = (gate, car) => (car.x - gate.x) * Math.sin(gate.h) + (car.z - gate.z) * Math.cos(gate.h);
+
+/**
+ * Is any part of the car between the two posts? Cuts the car's outline along
+ * the gate's line and sees whether that slice reaches inside them.
+ */
+function between(gate, car) {
+  const a = ahead(gate, car);
+  if (Math.abs(a) > CAR_LONG + CAR_WIDE) return false;
+  const lat = -(car.x - gate.x) * Math.cos(gate.h) + (car.z - gate.z) * Math.sin(gate.h);
+  const c = Math.cos(car.h - gate.h);
+  const s = Math.sin(car.h - gate.h);
+  const corners = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([f, r]) => [a + f * CAR_LONG * c + r * CAR_WIDE * s, lat - f * CAR_LONG * s + r * CAR_WIDE * c]);
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let i = 0; i < 4; i++) {
+    const [a0, l0] = corners[i];
+    const [a1, l1] = corners[(i + 1) % 4];
+    if (a0 < 0 === a1 < 0) continue;
+    const l = l0 + ((l1 - l0) * a0) / (a0 - a1);
+    lo = Math.min(lo, l);
+    hi = Math.max(hi, l);
+  }
+  return lo <= gate.half && hi >= -gate.half;
 }
 
 /** Where the move p->q crosses a gate's line, going forwards; null if it does not. */
